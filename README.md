@@ -1,147 +1,200 @@
-# DSS — Distributed Storage System
+# ShardVault
 
-DSS is a distributed storage system designed to store files securely across multiple independent nodes. Instead of relying on a single server, files are encrypted, split into fragments, and distributed across a network of peers. This approach improves reliability and ensures that data can still be recovered even if some nodes go offline.
+A secure distributed storage system that encrypts, shards, and distributes files across multiple peer nodes to provide reliable, fault-tolerant, and decentralized storage.
 
-The system is built with a focus on practical fault tolerance, predictable behavior, and clear architecture. It is suitable for experimentation, learning about distributed systems, or running small-scale deployments where control over storage and data flow is important.
+Unlike traditional storage systems that rely on a single server, ShardVault stores encrypted fragments of files across multiple independent nodes. Even if some nodes become unavailable, files can still be reconstructed using Reed–Solomon erasure coding.
 
 ![P2P Network](./image.jpg)
 
 ## Features
 
-DSS combines standard cryptographic techniques with redundancy mechanisms to provide a balanced storage system. Files are encrypted before leaving the client, split into shards using Reed–Solomon encoding, and then distributed across multiple nodes. The coordinator keeps track of where shards are stored but does not have access to plaintext data.
-
-The system also includes basic observability through APIs and a web interface, making it easier to understand how data moves through the network and how nodes behave over time.
+- Secure file encryption using **AES-256-GCM**
+- RSA-based key protection
+- Reed–Solomon erasure coding for fault tolerance
+- Distributed storage across multiple peer nodes
+- Coordinator-based metadata management
+- REST APIs for file operations
+- Interactive web dashboard for monitoring storage nodes
+- Automatic node health monitoring through heartbeat mechanism
 
 ## Architecture
 
 ```
-dss/
-├── server/        # Coordinator (control plane)
-├── peer/          # Peer node (data plane)
-├── shared/        # Crypto, encoding, schemas
-├── ui/            # Web dashboard (Next.js)
-├── start.sh       # Quick multi-node launcher
-└── tests/         # Test suite
+ShardVault/
+├── server/        # Coordinator service
+├── peer/          # Peer node service
+├── shared/        # Shared utilities (crypto, encoding, schemas)
+├── ui/            # Next.js dashboard
+├── tests/         # Test suite
+└── start.sh       # Local multi-node launcher
 ```
 
 The architecture is divided into a coordinator and multiple peer nodes. The coordinator is responsible for tracking node availability, maintaining metadata, and deciding how shards are distributed. Peer nodes are responsible for storing encrypted shards and serving them when requested.
 
 This separation keeps responsibilities clear and allows the system to scale horizontally by simply adding more nodes.
 
+### Coordinator
+
+The coordinator acts as the control plane of the system.
+
+Responsibilities:
+
+- Registers peer nodes
+- Tracks node health
+- Maintains metadata
+- Decides shard placement
+- Coordinates file reconstruction
+
+The coordinator **never stores plaintext files**.
+
+### Peer Nodes
+
+Each peer node acts as a storage server.
+
+Responsibilities:
+
+- Stores encrypted file shards
+- Returns shards when requested
+- Sends heartbeat messages
+- Reports available storage capacity
+
+---
+
+## How It Works
+
+### Upload
+
+```
+User Upload
+      │
+      ▼
+Encrypt File (AES-256)
+      │
+      ▼
+Split into 6 Shards
+      │
+      ▼
+Generate Redundant Shards
+      │
+      ▼
+Distribute Across Peer Nodes
+      │
+      ▼
+Coordinator Stores Metadata
+```
+
+### Download
+
+```
+User Request
+      │
+      ▼
+Coordinator Finds Available Shards
+      │
+      ▼
+Retrieve Minimum Required Shards
+      │
+      ▼
+Reconstruct Original File
+      │
+      ▼
+Decrypt
+      │
+      ▼
+Return File
+```
+
+---
+
+## Tech Stack
+
+### Backend
+
+- Python
+- FastAPI
+
+### Frontend
+
+- Next.js
+- React
+
+### Security
+
+- AES-256-GCM
+- RSA
+- SHA Hashing
+- JWT Authentication
+
+### Storage
+
+- Reed–Solomon Encoding
+- Distributed Peer-to-Peer Architecture
+
 ## Quick Start
 
-The easiest way to explore DSS is by using the provided `start.sh` script. It launches a coordinator along with several peer nodes on different ports, creating a local distributed environment without requiring manual setup.
+Clone the repository
+
+```bash
+git clone https://github.com/Ayushiii-Maurya/ShardVault.git
+cd ShardVault
+```
+
+Start the local distributed environment
 
 ```bash
 chmod +x start.sh
 ./start.sh
 ```
 
-This setup is intended for experimentation and testing. It allows you to observe how files are split, distributed, and reconstructed without needing to configure multiple machines.
+The script launches:
 
-## Environment Configuration
+- Coordinator
+- Multiple peer nodes
+- Web dashboard
 
-DSS is configured through environment variables. A sample configuration is shown below and can be copied into a `.env` file. The default values are suitable for local development, but some of them should be changed when deploying to a hosted environment.
+allowing you to experiment with distributed storage locally.
+
+---
+
+## Configuration
+
+The project is configured using environment variables.
+
+Example:
 
 ```env
-# DSS environment configuration
-# All values below reflect production-safe defaults.
-
-# --- Coordinator (server) ---
-DSS_ADMIN_PASSWORD=<strong-password>                    # Change for Render deployment
+DSS_ADMIN_PASSWORD=<strong-password>
 DSS_SERVER_HOST=0.0.0.0
-DSS_SERVER_PORT=8000                                    # Not needed for Render deployment
-DSS_JWT_SECRET=<long-random-secret>                     # Change for Render deployment
-DSS_JWT_EXPIRE_MINUTES=60
-DSS_NETWORK_MODE=global
-DSS_HEARTBEAT_TIMEOUT=30
-DSS_HEALTH_INTERVAL=15
+DSS_SERVER_PORT=8000
 
-# --- UI ---
-NEXT_PUBLIC_COORDINATOR_URL=http://localhost:8000       # Change to Render coordinator URL for Vercel deployment
+DSS_COORDINATOR_URL=http://localhost:8000
 
-# --- Peer Node (client) ---
-DSS_NODE_HOST=0.0.0.0
-DSS_NODE_PORT=8100                                      # Not needed for Render deployment
-DSS_COORDINATOR_URL=http://localhost:8000               # Change to Render coordinator URL for Render deployment
-DSS_IDENTITY_DIR=~/.dss/identity
-DSS_STORAGE_DIR=~/.dss/shards
-DSS_HEARTBEAT_INTERVAL=15
-DSS_ADVERTISED_HOST=127.0.0.1                           # Not needed for Render deployment
-DSS_CHUNK_SIZE=1048576
-DSS_CAPACITY=4294967296
+DSS_NODE_PORT=8100
 
-# --- UI ---
-NEXT_PUBLIC_COORDINATOR_URL=http://localhost:8000       # Change to Render coordinator URL for Vercel deployment
-NEXT_PUBLIC_NODE_URL=http://localhost:8100              # Change to Render peer node URL for Vercel deployment
-
-# --- Shared ---
 DSS_DATA_SHARDS=4
 DSS_TOTAL_SHARDS=6
 ```
 
-When deploying, you should replace placeholder values such as passwords and secrets, and update the coordinator URL so that peer nodes and the UI can communicate with the correct service.
+Before deployment, update:
 
-## Running Tests
+- Admin password
+- JWT secret
+- Coordinator URL
+- Storage paths
 
-The project includes a test suite that can be used to verify basic functionality and catch regressions during development.
+---
 
-```bash
-pip install pytest pytest-asyncio
-pytest dss/tests -v
-```
+## Security
 
-Running tests locally is recommended before making changes or deploying updates.
+ShardVault protects data using multiple security layers.
 
-## Deployment on Render
+- Files are encrypted before leaving the client.
+- Encryption keys are protected using RSA.
+- Individual storage nodes never have access to complete files.
+- Data integrity is verified using cryptographic hashing.
+- Metadata is managed separately from encrypted data.
 
-DSS can be deployed on Render by running the coordinator and peer nodes as separate services. Each component runs independently, which makes it straightforward to scale the number of nodes or restart individual services without affecting the rest of the system.
-
-### Coordinator Service
-
-The coordinator manages metadata and node coordination. It should be deployed as a single service.
-
-* Environment: Python
-* Build Command:
-
-```bash
-pip install -e .
-```
-
-* Start Command:
-
-```bash
-python -m dss.server.app.main
-```
-
-### Peer Node Services
-
-Peer nodes handle storage and retrieval of shards. Multiple instances should be deployed to achieve redundancy.
-
-* Environment: Python
-* Build Command:
-
-```bash
-pip install -e .
-```
-
-* Start Command:
-
-```bash
-python -m dss.peer.app.main
-```
-
-In practice, you should run several peer services so the system can tolerate node failures. The exact number depends on your shard configuration.
-
-### Environment Variables (Render)
-
-In the Render dashboard, configure the required environment variables. At minimum, you should set a strong admin password, a secure JWT secret, and the correct coordinator URL so that nodes can register and communicate properly.
-
-## Security Model
-
-DSS uses a combination of symmetric and asymmetric cryptography to protect data. Files are encrypted using AES-256-GCM before being split, and the encryption keys are protected using RSA. This ensures that even if a node stores a shard, it cannot reconstruct or read the original file on its own.
-
-Integrity is verified using hashing, and availability is achieved through shard redundancy. The system is designed so that only a subset of shards is required to reconstruct the original file.
+---
 
 ## Fault Tolerance
 
